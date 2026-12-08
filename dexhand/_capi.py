@@ -16,7 +16,9 @@ class DexHandLibraryError(RuntimeError):
     """The native library could not be loaded or reports an ABI mismatch."""
 
 
-_ABI_VERSION = 1
+_ABI_VERSION = 2
+# Minimum native SDK version this binding was written against.
+_REQUIRED_SDK = "1.0.3"
 _MAX_JOINTS = 16
 _TACTILE_MAX_VALUES = 30
 _INTERFACE_TEXT_MAX = 256
@@ -433,6 +435,15 @@ def _bind(lib) -> None:
     lib.dexhand_move_pusher.restype = ctypes.c_int32
 
 
+def _version_key(version: str) -> tuple:
+    """Numeric key for dotted versions ("1.0.3" -> (1, 0, 3))."""
+    key = []
+    for part in version.split("."):
+        digits = "".join(ch for ch in part if ch.isdigit())
+        key.append(int(digits) if digits else 0)
+    return tuple(key)
+
+
 def _get_lib():
     global _lib
     if _lib is None:
@@ -449,6 +460,12 @@ def _get_lib():
             raise DexHandLibraryError(
                 "native library ABI version {} does not match Python binding {}"
                 .format(abi, _ABI_VERSION))
+
+        version = lib.dexhand_sdk_version().decode("utf-8", "replace")
+        if _version_key(version) < _version_key(_REQUIRED_SDK):
+            raise DexHandLibraryError(
+                "native SDK version {} is older than the required {}"
+                .format(version, _REQUIRED_SDK))
 
         _lib = lib
     return _lib

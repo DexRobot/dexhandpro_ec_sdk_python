@@ -78,11 +78,11 @@ from ._types import (
 )
 
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 
 def native_version() -> str:
-    """Native library version, for example "1.0.2"."""
+    """Native library version, for example "1.0.3"."""
     return _get_lib().dexhand_sdk_version().decode("utf-8", "replace")
 
 
@@ -92,7 +92,7 @@ def native_abi_version() -> int:
 
 
 def version_info() -> str:
-    """Formatted Python/native/ABI versions for logs and support."""
+    """Formatted Python sdk/native/ABI versions for logs and support."""
     return "python={} native={} abi={}".format(
         __version__, native_version(), native_abi_version())
 

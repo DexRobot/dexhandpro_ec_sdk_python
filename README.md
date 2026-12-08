@@ -1,16 +1,18 @@
 # DexHand021Pro EtherCAT SDK —— Python 用户接口文档
 
-| **项目**      | **内容**                                   |
-| ------------- | ------------------------------------------ |
-| 文档版本      | 1.0.0                                      |
-| 文档日期      | 2026-11-19                                 |
-| Python 包版本 | `dexhand.__version__`，当前 `"1.0.0"`      |
-| 原生 SDK 版本 | `dexhand.native_version()`，当前 `"1.0.2"` |
-| 原生接口版本  | `dexhand.native_abi_version()`，当前 `1`   |
-| 适用产品      | DexHand021Pro                              |
-| 适用固件      | 手板 EC 应用 V1.1（仅 V1.1）               |
-| 通信方式      | EtherCAT（SOEM；Windows `dexhandpro.dll` / Linux `libdexhandpro.so`） |
-| 支持平台      | Windows 10/11 x64；Ubuntu 22.04/24.04 x86_64；64 位 Python 3.8+ |
+> English: [README.en.md](README.en.md)
+
+| **项目**              | **内容**                                                              |
+| --------------------- | --------------------------------------------------------------------- |
+| 文档版本              | 1.0.1                                                                 |
+| 文档日期              | 2026-12-08                                                            |
+| Python SDK 版本       | `dexhand.__version__`，当前 `"1.0.1"`                                 |
+| 原生 SDK 版本         | `dexhand.native_version()`，当前 `"1.0.3"`                            |
+| 原生接口版本（C ABI） | `dexhand.native_abi_version()`，当前 `2`                              |
+| 适用产品              | DexHand021Pro                                                         |
+| 适用固件              | 手板 EC 应用 ≥ V1.1，CTRL 应用 ≥ V1.2.0                               |
+| 通信方式              | EtherCAT（SOEM；Windows `dexhandpro.dll` / Linux `libdexhandpro.so`） |
+| 支持平台              | Windows 10/11 x64；Ubuntu 22.04/24.04 x86_64；64 位 Python 3.8+       |
 
 ## 目录
 
@@ -61,19 +63,21 @@ from dexhand import DexHandPro, ControlMode, JointId, JointTarget
 ### 1.2 版本接口
 
 ```python
-dexhand.__version__           # Python 包版本，str
+dexhand.__version__           # Python SDK 版本，str
 dexhand.native_version()      # 原生库版本，str
-dexhand.native_abi_version()  # 原生接口版本，int
-dexhand.version_info()        # "python=1.0.0 native=1.0.2 abi=1"
+dexhand.native_abi_version()  # 原生接口版本（C ABI），int
+dexhand.version_info()        # "python=1.0.1 native=1.0.3 abi=2"
 ```
 
-Python 包与原生库的接口版本不匹配时，加载会抛出 `DexHandLibraryError`。
+原生库的 ABI 版本与 Python 绑定不一致，或原生 SDK 版本低于 1.0.3 时，加载会抛出 `DexHandLibraryError`。
+
+`dexhand` 以源码目录分发，不通过 pip 安装；`__version__` 是 Python 绑定的版本号，与原生 SDK 版本独立编号。
 
 ```python
 import dexhand
 
 print(dexhand.version_info())
-if dexhand.native_abi_version() != 1:
+if dexhand.native_abi_version() != 2:
     raise RuntimeError("unsupported native library ABI")
 ```
 
@@ -83,12 +87,12 @@ if dexhand.native_abi_version() != 1:
 
 ### 2.1 环境要求
 
-| **项目** | **要求**                                                           |
-| -------- | ------------------------------------------------------------------ |
-| 操作系统 | Windows 10/11 x64；Ubuntu 22.04/24.04 x86_64                      |
-| Python   | **64 位** Python 3.8 及以上                                        |
-| 原生库   | Windows `dexhandpro.dll`、Linux `libdexhandpro.so`（随 SDK 提供，x64 Release） |
-| 网络依赖 | Windows：Npcap（需单独安装，不随 SDK 分发）；Linux：无             |
+| **项目** | **要求**                                                                                    |
+| -------- | ------------------------------------------------------------------------------------------- |
+| 操作系统 | Windows 10/11 x64；Ubuntu 22.04/24.04 x86_64                                                |
+| Python   | **64 位** Python 3.8 及以上                                                                 |
+| 原生库   | Windows `dexhandpro.dll`、Linux `libdexhandpro.so`（随 SDK 提供，x64 Release）              |
+| 网络依赖 | Windows：Npcap（需单独安装，不随 SDK 分发）；Linux：无                                      |
 | 运行库   | Windows：Microsoft Visual C++ 2015–2022 x64 Redistributable；Linux：`libstdc++`（系统自带） |
 
 Windows 运行前确认：
@@ -97,10 +101,13 @@ Windows 运行前确认：
 - 已安装 Microsoft Visual C++ 2015–2022 x64 Redistributable。
 - 使用 **64 位** Python。32 位解释器无法加载 x64 的 `dexhandpro.dll`。
 - Npcap 默认只允许管理员访问网卡，运行程序通常需要**管理员权限**。
+- `wpcap.dll` 为延迟加载：未安装 Npcap 时 `dexhandpro.dll` 仍可加载，但扫描返回空列表，连接抛出 `DEPENDENCY_MISSING`；安装 Npcap 后重试。
+- 系统更新（Windows 功能更新或厂商驱动更新）后如出现扫描为空或连接间歇失败，通常为 Npcap 安装损坏，重新安装 Npcap 并重启电脑即可恢复（见 [16.1](#161-加载原生库失败)）。
 
 Linux 运行前确认：
 
 - 使用 **64 位** Python（x86_64）。
+
 - 访问网卡需要 root 或 `CAP_NET_RAW` 能力。推荐只给 Python 解释器授予该能力：
 
   ```bash
@@ -114,6 +121,7 @@ Linux 运行前确认：
 ```text
 DexProEC_SDK_Python/
 ├── README.md
+├── README.en.md
 ├── dexhand/
 │   ├── __init__.py       # 公共导出
 │   ├── dexhand.py        # DexHandPro、scan_*、版本接口
@@ -167,7 +175,8 @@ export DEXHANDPRO_LIB=/opt/dexhand/libs/libdexhandpro.so
 
 注意：
 
-- 加载失败或原生库 ABI 版本不匹配时抛出 `DexHandLibraryError`，异常消息会给出权限或依赖排查提示。
+- 加载失败、原生库 ABI 版本不匹配或原生 SDK 版本低于 1.0.3 时抛出 `DexHandLibraryError`，异常消息会给出权限或依赖排查提示。
+- 未安装 Npcap 不影响原生库加载（`wpcap.dll` 为延迟加载）；此时扫描返回空列表，连接抛出 `DEPENDENCY_MISSING`。
 
 ---
 
@@ -577,7 +586,7 @@ print(state.angle / 100.0)
 | `angle_error_primary`  | `bool`   | Ang0 角度错误                         |
 | `angle_error_follower` | `bool`   | Ang1 角度错误                         |
 
-远端耦合关节的 `angle` 等于 `angle_primary + angle_follower`。
+只有四指远端联动关节安装的角度传感器是双角度传感器，这四个关节 angle_follower 值有效。
 
 ---
 
@@ -655,20 +664,20 @@ class JointId(IntEnum):
 | `THUMB_MIDD`          | 拇指中端       | -16 ~ 86          | —                  |
 | `THUMB_PROX_SWNG`     | 拇指近端侧摆   | 3 ~ 86            | `THUMB_PROX_FLEX`  |
 | `THUMB_PROX_FLEX`     | 拇指近端弯曲   | -16 ~ 80          | `THUMB_PROX_SWNG`  |
-| `INDEX_PROX_SWNG`     | 食指近端侧摆   | -8 ~ 25           | `INDEX_PROX_FLEX`  |
+| `INDEX_PROX_SWNG`     | 食指近端侧摆   | -6 ~ 25           | `INDEX_PROX_FLEX`  |
 | `INDEX_PROX_FLEX`     | 食指近端弯曲   | -3 ~ 81           | `INDEX_PROX_SWNG`  |
 | `INDEX_DIST_COUPLED`  | 食指耦合远端   | -6 ~ 172          | —                  |
 | `MIDDLE_PROX_SWNG`    | 中指近端侧摆   | -25 ~ 25          | `MIDDLE_PROX_FLEX` |
 | `MIDDLE_PROX_FLEX`    | 中指近端弯曲   | -3 ~ 81           | `MIDDLE_PROX_SWNG` |
 | `MIDDLE_DIST_COUPLED` | 中指耦合远端   | -6 ~ 172          | —                  |
-| `RING_PROX_SWNG`      | 无名指近端侧摆 | -25 ~ 8           | `RING_PROX_FLEX`   |
+| `RING_PROX_SWNG`      | 无名指近端侧摆 | -25 ~ 6           | `RING_PROX_FLEX`   |
 | `RING_PROX_FLEX`      | 无名指近端弯曲 | -3 ~ 81           | `RING_PROX_SWNG`   |
 | `RING_DIST_COUPLED`   | 无名指耦合远端 | -6 ~ 172          | —                  |
 | `LITTLE_PROX_SWNG`    | 小指近端侧摆   | -25 ~ 4           | `LITTLE_PROX_FLEX` |
 | `LITTLE_PROX_FLEX`    | 小指近端弯曲   | -3 ~ 81           | `LITTLE_PROX_SWNG` |
 | `LITTLE_DIST_COUPLED` | 小指耦合远端   | -6 ~ 172          | —                  |
 
-耦合远端关节（`*_DIST_COUPLED`）的角度是两个角度传感器读数之和，控制上仍作为一个目标值。
+四指远端联动关节（`*_DIST_COUPLED`）的角度是两个角度传感器读数之和，控制上仍作为一个目标值。
 
 注意：
 
@@ -687,19 +696,19 @@ class JointTarget:
     enable: bool = False
 ```
 
-| **字段**     | **类型** | **说明**       | **有效范围（协议定义）**              |
-| ------------ | -------- | -------------- | ------------------------------------- |
-| `target_deg` | `float`  | 目标角度，度   | 按关节角度范围，见 [7.1](#71-jointid) |
-| `speed_rpm`  | `int`    | 目标速度，rpm  | 拇指 0–15000；四指 0–25000            |
-| `current_ma` | `int`    | 电流限制，mA   | 0–120                                 |
-| `kp`         | `int`    | MIT 位置增益   | -32768 ~ 32767                        |
-| `kd`         | `int`    | MIT 阻尼增益   | -32768 ~ 32767                        |
-| `enable`     | `bool`   | 是否使能该关节 | `True` / `False`                      |
+| **字段**     | **类型** | **说明**       | **有效范围（协议定义）**                           |
+| ------------ | -------- | -------------- | -------------------------------------------------- |
+| `target_deg` | `float`  | 目标角度，度   | 按关节角度范围，见 [7.1](#71-jointid)              |
+| `speed_rpm`  | `int`    | 目标速度，rpm  | 拇指 0–15000；四指 0–25000；MIT 下允许负值（反向） |
+| `current_ma` | `int`    | 电流限制，mA   | 非 MIT：0–120；MIT：-120–120（负值反向）           |
+| `kp`         | `int`    | MIT 位置增益   | -32768 ~ 32767                                     |
+| `kd`         | `int`    | MIT 阻尼增益   | -32768 ~ 32767                                     |
+| `enable`     | `bool`   | 是否使能该关节 | `True` / `False`                                   |
 
 说明：
 
-- 电流低于 50 mA 时电机可能无法启动，50 mA 可正常运行；耦合关节的电流设置会影响联动运动。
-- Python 层**不会裁剪**超范围值，超出协议范围的参数行为由设备决定，请在构造前自行校验。
+- 电流低于 50 mA 时电机可能无法启动，50 mA 可正常运行；耦合关节的电流设置会影响联动关节运动。
+- Python 层**不会裁剪**超范围值，超出协议范围的参数行为由设备决定，请在下发前自行校验。
 
 ### 7.3 HandCommand
 
@@ -1036,27 +1045,27 @@ def read_device_info(self, part: FingerPart) -> DeviceInfo: ...
 
 读取指定 CTRL 设备信息（以下信息并非都返回有效数据）。
 
-| **字段**                        | **类型**       | **说明**                                                 |
-| ------------------------------- | -------------- | -------------------------------------------------------- |
-| `valid`                         | `bool`         | 信息是否有效                                             |
-| `sys_id`                        | `int`          | 设备 SYS_ID                                              |
-| `app_ver`                       | `int`          | 原始应用版本；格式化版本用 `get_ctrl_firmware_version()` |
-| `boot_ver`                      | `int`          | 原始 Boot 版本                                           |
-| `hw_ver`                        | `int`          | 硬件版本                                                 |
-| `test_time`                     | `int`          | 原始测试时间戳                                           |
-| `app_len`                       | `int`          | 应用镜像长度                                             |
-| `app_crc`                       | `int`          | 应用镜像 CRC                                             |
-| `sn`                            | `int`          | 设备序列号原始值                                         |
-| `serial`                        | `SerialNumber` | 解析后的序列号，结构同 `EcInfo.serial`                   |
-| `status`                        | `int`          | 设备状态字                                               |
-| `cur_temp`                      | `int`          | 当前温度，0.01℃                                          |
-| `proc_temp`                     | `int`          | 保护温度，0.01℃                                          |
-| `iap_flag`                      | `int`          | IAP / Boot 标志                                          |
-| `angle0_zero0` / `angle0_zero1` | `int`          | Ang0 零位标定，通道 0 / 1                                |
-| `angle1_zero0` / `angle1_zero1` | `int`          | Ang1 零位标定，通道 0 / 1                                |
-| `rated_cur`                     | `int`          | 额定电流                                                 |
-| `rated_rpm`                     | `int`          | 额定转速                                                 |
-| `rated_temp`                    | `int`          | 额定温度                                                 |
+| **字段**                        | **类型**       | **说明**                                                        |
+| ------------------------------- | -------------- | --------------------------------------------------------------- |
+| `valid`                         | `bool`         | 信息是否有效                                                    |
+| `sys_id`                        | `int`          | 设备 SYS_ID                                                     |
+| `app_ver`                       | `int`          | 原始int类型应用版本；格式化版本用 `get_ctrl_firmware_version()` |
+| `boot_ver`                      | `int`          | 原始 Boot 版本                                                  |
+| `hw_ver`                        | `int`          | 硬件版本                                                        |
+| `test_time`                     | `int`          | 原始测试时间戳                                                  |
+| `app_len`                       | `int`          | 应用镜像长度                                                    |
+| `app_crc`                       | `int`          | 应用镜像 CRC                                                    |
+| `sn`                            | `int`          | 设备序列号原始值                                                |
+| `serial`                        | `SerialNumber` | 解析后的序列号，结构同 `EcInfo.serial`                          |
+| `status`                        | `int`          | 设备状态字                                                      |
+| `cur_temp`                      | `int`          | 当前温度，0.01℃                                                 |
+| `proc_temp`                     | `int`          | 保护温度，0.01℃                                                 |
+| `iap_flag`                      | `int`          | IAP / Boot 标志                                                 |
+| `angle0_zero0` / `angle0_zero1` | `int`          | Ang0 零位标定，通道 0 / 1                                       |
+| `angle1_zero0` / `angle1_zero1` | `int`          | Ang1 零位标定，通道 0 / 1                                       |
+| `rated_cur`                     | `int`          | 额定电流                                                        |
+| `rated_rpm`                     | `int`          | 额定转速                                                        |
+| `rated_temp`                    | `int`          | 额定温度                                                        |
 
 ---
 
@@ -1205,7 +1214,7 @@ class DexHandLibraryError(RuntimeError):
     ...
 ```
 
-原生库无法加载、原生库与 Python 包 ABI 版本不匹配时抛出。
+原生库无法加载、原生库与 Python 绑定的 ABI 版本不匹配时抛出。
 
 构造 `DexHandPro` 时传入空 `if_name` 会抛出 `ValueError`。
 
@@ -1542,7 +1551,7 @@ Windows：
 [WinError 126] 找不到指定的模块
 ```
 
-依赖 DLL 缺失，通常是 Npcap 或 VC++ 运行库。安装 Npcap（勾选 WinPcap API 兼容模式）和 Microsoft Visual C++ 2015–2022 x64 Redistributable。
+缺少 VC++ 运行库。安装 Microsoft Visual C++ 2015–2022 x64 Redistributable。`wpcap.dll` 为延迟加载，未安装 Npcap 不会导致此加载错误（但扫描会返回空列表，连接抛出 `DEPENDENCY_MISSING`）。
 
 Linux：
 
@@ -1565,6 +1574,16 @@ native library is missing C ABI symbols
 ```
 
 加载到了错误版本的原生库。确认 `DEXHANDPRO_LIB` / `DEXHANDPRO_DLL` 指向本 SDK 提供的库，并与 `dexhand` 包的 ABI 版本匹配。
+
+```text
+native SDK version ... is older than the required 1.0.3
+```
+
+原生库版本低于本 Python SDK 要求的 1.0.3。请使用本 SDK 随包的原生库，或用 `DEXHANDPRO_LIB` 指向 1.0.3 版本的原生库。
+
+**Windows 系统更新后出现扫描为空或连接间歇失败**
+
+Windows 功能更新或厂商驱动更新可能损坏 Npcap 安装，典型日志包含 `STATE_TRANSITION_FAILED` 或推杆 `AL=0x001E`。重新安装 Npcap（勾选 WinPcap API 兼容模式）并重启电脑即可恢复。连接失败后请给灵巧手断电重启，清除从站锁存错误。
 
 ### 16.2 扫描不到网口或从站
 
@@ -1656,6 +1675,7 @@ hand.set_control_mode(ControlMode.JOINT_POS)
 
 | **日期**   | **版本** | **说明**                                                                                                                                                                                                                                    |
 | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2026-11-19 | 1.0.0    | 增加 Linux（Ubuntu 22.04/24.04 x86_64）支持说明；新增安全须知章节；移除已删除的 `set_ctrl_enable`；修正 CTRL 重启语义；统一"原生库"表述；发布包原生库目录更名为 `libs/`。 |
+| 2026-12-08 | 1.0.1    | 对应原生 SDK 1.0.3（C ABI 2），加载时校验原生 SDK 最低版本；同步版本信息、MIT 有符号速度/电流范围、Npcap 延迟加载与重新安装说明。                                                                                                           |
+| 2026-11-19 | 1.0.0    | 增加 Linux（Ubuntu 22.04/24.04 x86_64）支持说明；新增安全须知章节；移除已删除的 `set_ctrl_enable`；修正 CTRL 重启语义；统一"原生库"表述；发布包原生库目录更名为 `libs/`。                                                                   |
 | 2026-11-13 | 1.0.0    | 全面校对接口：修正版本接口名称、包结构、示例清单、`get_hand_info` 缓存说明；按协议补充关节角度/速度/电流范围；补充 `move_joint` 耦合规则、`listen` / `set_realtime_response` 共用开关、序列号解析、推杆 `online` 与 `target_reached` 说明。 |
 | 2026-11-12 | 1.0.0    | 初版 Python 用户接口文档。                                                                                                                                                                                                                  |
