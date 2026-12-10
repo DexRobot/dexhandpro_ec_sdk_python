@@ -4,10 +4,10 @@
 
 | **Item**                     | **Content**                                                          |
 | ---------------------------- | -------------------------------------------------------------------- |
-| Document version             | 1.0.1                                                                |
-| Document date                | 2026-12-08                                                           |
-| Python SDK version           | `dexhand.__version__`, currently `"1.0.1"`                           |
-| Native SDK version           | `dexhand.native_version()`, currently `"1.0.3"`                      |
+| Document version             | 1.0.2                                                                |
+| Document date                | 2026-12-09                                                           |
+| Python SDK version           | `dexhand.__version__`, currently `"1.0.2"`                           |
+| Native SDK version           | `dexhand.native_version()`, currently `"1.0.4"`                      |
 | Native interface version (C ABI) | `dexhand.native_abi_version()`, currently `2`                    |
 | Product                      | DexHand021Pro                                                        |
 | Firmware                     | Hand-board EC app ≥ V1.1; CTRL app ≥ V1.2.0                          |
@@ -78,11 +78,11 @@ The exported symbols are listed in `dexhand.__all__`.
 dexhand.__version__           # Python SDK version, str
 dexhand.native_version()      # native library version, str
 dexhand.native_abi_version()  # native interface version (C ABI), int
-dexhand.version_info()        # "python=1.0.1 native=1.0.3 abi=2"
+dexhand.version_info()        # "python=1.0.2 native=1.0.4 abi=2"
 ```
 
 Loading raises `DexHandLibraryError` when the native ABI version does not match
-the Python binding, or when the native SDK version is older than 1.0.3.
+the Python binding, or when the native SDK version is older than 1.0.4.
 
 `dexhand` is distributed as a source directory and is not installed through
 pip; `__version__` is the version of the Python binding and is numbered
@@ -212,7 +212,7 @@ export DEXHANDPRO_LIB=/opt/dexhand/libs/libdexhandpro.so
 Notes:
 
 - `DexHandLibraryError` is raised when loading fails, when the native ABI
-  version does not match, or when the native SDK version is older than 1.0.3.
+  version does not match, or when the native SDK version is older than 1.0.4.
   The exception message includes hints for permission and dependency checks.
 - Missing Npcap does not prevent the native library from loading (`wpcap.dll`
   is delay-loaded); scanning returns an empty list and connect raises
@@ -786,9 +786,9 @@ Notes:
 
 - Below 50 mA a motor may fail to start; 50 mA is sufficient for normal
   operation. The current setting of a coupled joint also affects its partner.
-- The Python layer **does not clamp** out-of-range values; the device behavior
-  for out-of-protocol parameters is undefined, so validate values before
-  sending.
+- The Python layer performs no extra validation. The native SDK clamps target
+  angles, speed and current to the ranges in [7.1](#71-jointid) /
+  [7.2](#72-jointtarget) before sending.
 
 ### 7.3 HandCommand
 
@@ -1275,9 +1275,12 @@ class Diagnostics:
 | `adapter_available`     | Adapter is open                                      |
 | `control_connected`     | Control connection is established                    |
 | `maintenance_connected` | Maintenance connection is established (not exposed by the Python API) |
-| `pdo_healthy`           | The latest PDO cycle met the expected WKC            |
+| `pdo_healthy`           | Bus health / PDO normal flag |
 | `expected_wkc`          | Expected working counter                             |
-| `last_wkc`              | Latest working counter                               |
+| `last_wkc`              | Raw WKC of the latest cycle (may occasionally be 0 for a single cycle during bus jitter) |
+
+Note: `pdo_healthy` is the bus health / PDO normal flag; `last_wkc` is the raw
+working counter of the latest cycle.
 
 ### 11.2 is_pdo_healthy
 
@@ -1285,7 +1288,7 @@ class Diagnostics:
 def is_pdo_healthy(self) -> bool: ...
 ```
 
-Equivalent to `get_diagnostics().pdo_healthy`.
+Equivalent to `get_diagnostics().pdo_healthy` (bus health / PDO normal flag).
 
 ### 11.3 error_code and error_message
 
@@ -1664,9 +1667,10 @@ class PusherField(IntEnum):
 
 ## 15. Known Limitations
 
-1. **Parameters are not validated automatically.** Out-of-range parameters are
-   not clamped and the behavior is device-dependent; pass values within the
-   ranges in [7.1](#71-jointid) and [7.2](#72-jointtarget).
+1. **The Python layer does not validate parameters.** The native SDK clamps
+   angles, speed and current to the ranges in [7.1](#71-jointid) and
+   [7.2](#72-jointtarget) before sending; validation before the call is still
+   recommended.
 2. **Count enums are not valid indices.** Do not pass `JointId.COUNT`,
    `PusherId.COUNT`, `TactilePart.COUNT` or `FingerPart.COUNT` to any API.
 3. **Callbacks and the GIL.** Status/error callbacks enter Python from SDK
@@ -1739,11 +1743,11 @@ The wrong native library was loaded. Verify that `DEXHANDPRO_LIB` /
 the ABI version of the `dexhand` package.
 
 ```text
-native SDK version ... is older than the required 1.0.3
+native SDK version ... is older than the required 1.0.4
 ```
 
-The native library is older than the 1.0.3 required by this Python SDK. Use the
-native library bundled with this SDK, or point `DEXHANDPRO_LIB` to a 1.0.3
+The native library is older than the 1.0.4 required by this Python SDK. Use the
+native library bundled with this SDK, or point `DEXHANDPRO_LIB` to a 1.0.4
 library.
 
 **Empty scanning or intermittent connection failures after a Windows update**
@@ -1857,6 +1861,7 @@ hand.set_control_mode(ControlMode.JOINT_POS)
 
 | **Date**   | **Version** | **Description**                                                                                                                                                                                                                        |
 | ---------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-09 | 1.0.2       | Matches native SDK 1.0.4 (C ABI 2); validates the minimum native SDK version 1.0.4 at load; `pdo_healthy` is the bus health / PDO normal flag; angles, speed and current are clamped by the native layer. |
 | 2026-12-08 | 1.0.1       | Matches native SDK 1.0.3 (C ABI 2); validates the minimum native SDK version at load; synchronized version information, MIT signed speed/current ranges, and Npcap delay-load and reinstall notes. |
 | 2026-11-19 | 1.0.0       | Added Linux (Ubuntu 22.04/24.04 x86_64) support notes; added the safety chapter; removed the deleted `set_ctrl_enable`; corrected CTRL restart semantics; unified the "native library" wording; renamed the release native-library directory to `libs/`. |
 | 2026-11-13 | 1.0.0       | Full interface proofread: fixed version API names, package layout, example list and `get_hand_info` cache notes; added joint angle/speed/current ranges per protocol; added `move_joint` coupling rules, the shared `listen` / `set_realtime_response` switch, serial number parsing, and pusher `online` / `target_reached` notes. |

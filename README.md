@@ -4,10 +4,10 @@
 
 | **项目**              | **内容**                                                              |
 | --------------------- | --------------------------------------------------------------------- |
-| 文档版本              | 1.0.1                                                                 |
-| 文档日期              | 2026-12-08                                                            |
-| Python SDK 版本       | `dexhand.__version__`，当前 `"1.0.1"`                                 |
-| 原生 SDK 版本         | `dexhand.native_version()`，当前 `"1.0.3"`                            |
+| 文档版本              | 1.0.2                                                                 |
+| 文档日期              | 2026-12-09                                                            |
+| Python SDK 版本       | `dexhand.__version__`，当前 `"1.0.2"`                                 |
+| 原生 SDK 版本         | `dexhand.native_version()`，当前 `"1.0.4"`                            |
 | 原生接口版本（C ABI） | `dexhand.native_abi_version()`，当前 `2`                              |
 | 适用产品              | DexHand021Pro                                                         |
 | 适用固件              | 手板 EC 应用 ≥ V1.1，CTRL 应用 ≥ V1.2.0                               |
@@ -66,10 +66,10 @@ from dexhand import DexHandPro, ControlMode, JointId, JointTarget
 dexhand.__version__           # Python SDK 版本，str
 dexhand.native_version()      # 原生库版本，str
 dexhand.native_abi_version()  # 原生接口版本（C ABI），int
-dexhand.version_info()        # "python=1.0.1 native=1.0.3 abi=2"
+dexhand.version_info()        # "python=1.0.2 native=1.0.4 abi=2"
 ```
 
-原生库的 ABI 版本与 Python 绑定不一致，或原生 SDK 版本低于 1.0.3 时，加载会抛出 `DexHandLibraryError`。
+原生库的 ABI 版本与 Python 绑定不一致，或原生 SDK 版本低于 1.0.4 时，加载会抛出 `DexHandLibraryError`。
 
 `dexhand` 以源码目录分发，不通过 pip 安装；`__version__` 是 Python 绑定的版本号，与原生 SDK 版本独立编号。
 
@@ -175,7 +175,7 @@ export DEXHANDPRO_LIB=/opt/dexhand/libs/libdexhandpro.so
 
 注意：
 
-- 加载失败、原生库 ABI 版本不匹配或原生 SDK 版本低于 1.0.3 时抛出 `DexHandLibraryError`，异常消息会给出权限或依赖排查提示。
+- 加载失败、原生库 ABI 版本不匹配或原生 SDK 版本低于 1.0.4 时抛出 `DexHandLibraryError`，异常消息会给出权限或依赖排查提示。
 - 未安装 Npcap 不影响原生库加载（`wpcap.dll` 为延迟加载）；此时扫描返回空列表，连接抛出 `DEPENDENCY_MISSING`。
 
 ---
@@ -708,7 +708,7 @@ class JointTarget:
 说明：
 
 - 电流低于 50 mA 时电机可能无法启动，50 mA 可正常运行；耦合关节的电流设置会影响联动关节运动。
-- Python 层**不会裁剪**超范围值，超出协议范围的参数行为由设备决定，请在下发前自行校验。
+- Python 层不做额外校验；原生 SDK 会在下发前按 [7.1](#71-jointid) / [7.2](#72-jointtarget) 的范围裁剪角度、速度和电流。
 
 ### 7.3 HandCommand
 
@@ -1165,9 +1165,11 @@ class Diagnostics:
 | `adapter_available`     | 适配器已打开                                |
 | `control_connected`     | 控制连接已建立                              |
 | `maintenance_connected` | 维护连接已建立（Python 接口不提供维护连接） |
-| `pdo_healthy`           | 最近一次 PDO 周期满足期望 WKC               |
+| `pdo_healthy`           | 总线健康 / PDO 正常标志 |
 | `expected_wkc`          | 期望工作计数器                              |
-| `last_wkc`              | 最近一次工作计数器                          |
+| `last_wkc`              | 最近一个 PDO 周期的原始工作计数器（可能在总线波动的时候偶发单周期为 0） |
+
+说明：`pdo_healthy` 是总线健康 / PDO 正常标志；`last_wkc` 为最近一个周期的原始工作计数器。
 
 ### 11.2 is_pdo_healthy
 
@@ -1175,7 +1177,7 @@ class Diagnostics:
 def is_pdo_healthy(self) -> bool: ...
 ```
 
-等价于 `get_diagnostics().pdo_healthy`。
+等价于 `get_diagnostics().pdo_healthy`（总线健康 / PDO 正常标志）。
 
 ### 11.3 error_code / error_message
 
@@ -1523,7 +1525,7 @@ class PusherField(IntEnum):
 
 ## 15. 已知限制
 
-1. **参数不自动校验。** 超出协议范围的参数不会被裁剪，行为由设备决定；请按[第 7.1 节](#71-jointid)和[第 7.2 节](#72-jointtarget)的范围传入。
+1. **Python 层不做参数校验。** 原生 SDK 会在下发前按 [7.1](#71-jointid) / [7.2](#72-jointtarget) 的范围裁剪角度、速度和电流；仍建议调用前自行校验。
 2. **计数枚举不是有效索引。** 不要向接口传入 `JointId.COUNT`、`PusherId.COUNT`、`TactilePart.COUNT`、`FingerPart.COUNT`。
 3. **回调与 GIL。** 状态/错误回调从 SDK 线程进入 Python，需要获取 GIL；不在回调中做耗时操作，高频场景优先轮询。
 4. **关闭顺序。** 推荐 `disconnect()` → `close()`；上下文管理器只保证 `close()`。
@@ -1576,10 +1578,10 @@ native library is missing C ABI symbols
 加载到了错误版本的原生库。确认 `DEXHANDPRO_LIB` / `DEXHANDPRO_DLL` 指向本 SDK 提供的库，并与 `dexhand` 包的 ABI 版本匹配。
 
 ```text
-native SDK version ... is older than the required 1.0.3
+native SDK version ... is older than the required 1.0.4
 ```
 
-原生库版本低于本 Python SDK 要求的 1.0.3。请使用本 SDK 随包的原生库，或用 `DEXHANDPRO_LIB` 指向 1.0.3 版本的原生库。
+原生库版本低于本 Python SDK 要求的 1.0.4。请使用本 SDK 随包的原生库，或用 `DEXHANDPRO_LIB` 指向 1.0.4 版本的原生库。
 
 **Windows 系统更新后出现扫描为空或连接间歇失败**
 
@@ -1675,6 +1677,7 @@ hand.set_control_mode(ControlMode.JOINT_POS)
 
 | **日期**   | **版本** | **说明**                                                                                                                                                                                                                                    |
 | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-09 | 1.0.2    | 对应原生 SDK 1.0.4（C ABI 2）；加载时校验原生 SDK 最低版本 1.0.4；`pdo_healthy` 为总线健康 / PDO 正常标志；角度/速度/电流由原生层按协议范围裁剪。 |
 | 2026-12-08 | 1.0.1    | 对应原生 SDK 1.0.3（C ABI 2），加载时校验原生 SDK 最低版本；同步版本信息、MIT 有符号速度/电流范围、Npcap 延迟加载与重新安装说明。                                                                                                           |
 | 2026-11-19 | 1.0.0    | 增加 Linux（Ubuntu 22.04/24.04 x86_64）支持说明；新增安全须知章节；移除已删除的 `set_ctrl_enable`；修正 CTRL 重启语义；统一"原生库"表述；发布包原生库目录更名为 `libs/`。                                                                   |
 | 2026-11-13 | 1.0.0    | 全面校对接口：修正版本接口名称、包结构、示例清单、`get_hand_info` 缓存说明；按协议补充关节角度/速度/电流范围；补充 `move_joint` 耦合规则、`listen` / `set_realtime_response` 共用开关、序列号解析、推杆 `online` 与 `target_reached` 说明。 |

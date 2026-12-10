@@ -18,7 +18,7 @@ class DexHandLibraryError(RuntimeError):
 
 _ABI_VERSION = 2
 # Minimum native SDK version this binding was written against.
-_REQUIRED_SDK = "1.0.3"
+_REQUIRED_SDK = "1.0.4"
 _MAX_JOINTS = 16
 _TACTILE_MAX_VALUES = 30
 _INTERFACE_TEXT_MAX = 256
@@ -436,7 +436,7 @@ def _bind(lib) -> None:
 
 
 def _version_key(version: str) -> tuple:
-    """Numeric key for dotted versions ("1.0.3" -> (1, 0, 3))."""
+    """Numeric key for dotted versions ("1.0.4" -> (1, 0, 4))."""
     key = []
     for part in version.split("."):
         digits = "".join(ch for ch in part if ch.isdigit())

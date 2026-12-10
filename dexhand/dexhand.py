@@ -78,11 +78,11 @@ from ._types import (
 )
 
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 
 
 def native_version() -> str:
-    """Native library version, for example "1.0.3"."""
+    """Native library version, for example "1.0.4"."""
     return _get_lib().dexhand_sdk_version().decode("utf-8", "replace")
 
 
@@ -319,7 +319,11 @@ class DexHandPro:
             pushers=pushers)
 
     def get_diagnostics(self) -> Diagnostics:
-        """Transport and PDO diagnostics, including the working counter."""
+        """Transport and PDO diagnostics.
+
+        ``pdo_healthy`` is the bus health / PDO normal flag; ``last_wkc`` is the
+        raw value of the latest PDO cycle.
+        """
         self._require()
         diagnostics = _Diagnostics()
         self._check(self._lib.dexhand_get_diagnostics(
@@ -333,7 +337,7 @@ class DexHandPro:
             last_wkc=diagnostics.last_wkc)
 
     def is_pdo_healthy(self) -> bool:
-        """True when the last PDO cycle met the expected working counter."""
+        """Bus health / PDO normal flag."""
         return self.get_diagnostics().pdo_healthy
 
     def get_hand_status(self) -> Optional[StatusSnapshot]:
